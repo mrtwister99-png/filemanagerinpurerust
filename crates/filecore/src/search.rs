@@ -44,7 +44,7 @@ impl Default for SearchOptions {
             max_size: None,
             modified_after: None,
             content: false,
-            max_depth: 12,
+            max_depth: 1000,
             max_results: 500,
             show_hidden: false,
         }
@@ -251,6 +251,19 @@ mod tests {
         assert!(search_with(t.path(), &o, &|| false).hits.is_empty());
         o.content = true;
         assert_eq!(names(&search_with(t.path(), &o, &|| false)), vec!["poznamky.txt"]);
+    }
+
+    #[test]
+    fn vychozi_hledani_prohleda_vsechny_podslozky() {
+        let t = tempfile::tempdir().unwrap();
+        let mut deep = t.path().to_path_buf();
+        for i in 0..30 {
+            deep.push(format!("d{i}"));
+        }
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("poklad.txt"), "x").unwrap();
+        let o = SearchOptions { query: "poklad".into(), ..Default::default() };
+        assert_eq!(names(&search_with(t.path(), &o, &|| false)), vec!["poklad.txt"]);
     }
 
     #[test]

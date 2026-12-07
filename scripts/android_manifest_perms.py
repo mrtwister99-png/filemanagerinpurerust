@@ -51,27 +51,34 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-// FM-ACTIVITY-V2: upraveno skriptem scripts/android_manifest_perms.py
+// FM-ACTIVITY-V3: upraveno skriptem scripts/android_manifest_perms.py
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Tmava appka -> svetle ikony ve stavove a navigacni liste
-    enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-      navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-    )
+    try {
+      enableEdgeToEdge(
+        statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+      )
+    } catch (_: Throwable) {
+      // okraje jsou jen kosmetika - kvuli nim appka nesmi spadnout
+    }
     super.onCreate(savedInstanceState)
 
     // Obsah se posune o stavovou listu, navigacni listu, vykroj kamery a klavesnici
-    val root = findViewById<View>(android.R.id.content)
-    root.setBackgroundColor(0xFF0F1115.toInt())
-    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-      val bars = insets.getInsets(
-        WindowInsetsCompat.Type.systemBars() or
-          WindowInsetsCompat.Type.displayCutout() or
-          WindowInsetsCompat.Type.ime()
-      )
-      v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-      WindowInsetsCompat.CONSUMED
+    try {
+      val root = findViewById<View>(android.R.id.content)
+      root.setBackgroundColor(0xFF0F1115.toInt())
+      ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        val bars = insets.getInsets(
+          WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or
+            WindowInsetsCompat.Type.ime()
+        )
+        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        WindowInsetsCompat.CONSUMED
+      }
+    } catch (_: Throwable) {
     }
   }
 
@@ -82,16 +89,16 @@ class MainActivity : TauriActivity() {
   override fun onResume() {
     super.onResume()
     if (askedAllFiles || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    if (Environment.isExternalStorageManager()) return
-    askedAllFiles = true
     try {
+      if (Environment.isExternalStorageManager()) return
+      askedAllFiles = true
       startActivity(
         Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + packageName))
       )
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       try {
         startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-      } catch (_: Exception) {
+      } catch (_: Throwable) {
       }
     }
   }
@@ -105,7 +112,7 @@ def patch_activity() -> int:
         return 1
     with open(ACTIVITY, "r", encoding="utf-8") as f:
         text = f.read()
-    if "FM-ACTIVITY-V2" in text:
+    if "FM-ACTIVITY-V3" in text:
         print("MainActivity.kt: okraje uz jsou upravene, nic nemenim.")
         return 0
     with open(ACTIVITY, "w", encoding="utf-8", newline="\n") as f:
@@ -160,11 +167,39 @@ def patch_signing() -> int:
     return 0
 
 
+def patch_minify() -> int:
+    """Vypne R8 (zmenšování/přejmenování kódu) u release APK. Tauri vola Kotlin/Java tridy z Rustu
+    pres JNI podle jmena - R8 je muze odstranit a appka pak hned po startu spadne."""
+    if not os.path.exists(GRADLE):
+        return 1
+    with open(GRADLE, "r", encoding="utf-8") as f:
+        text = f.read()
+    if "FM-NOMINIFY" in text:
+        print("build.gradle.kts: R8 uz je vypnute, nic nemenim.")
+        return 0
+    nl = chr(10)
+    old = nl.join(["            optimization {", "               enable = true", "            }"]) + nl
+    if old not in text:
+        print("POZOR: build.gradle.kts ma jinou strukturu, R8 nevypnuto.")
+        return 1
+    text = text.replace(old, nl.join([
+        "            // FM-NOMINIFY: R8 vypnuto (JNI volani z Rustu by mohlo spadnout)",
+        "            optimization {",
+        "               enable = false",
+        "            }",
+    ]) + nl, 1)
+    with open(GRADLE, "w", encoding="utf-8", newline=nl) as f:
+        f.write(text)
+    print("build.gradle.kts: R8 u release APK vypnuto.")
+    return 0
+
+
 def main() -> int:
     rc = patch_manifest()
     rc2 = patch_activity()
     rc3 = patch_signing()
-    return rc or rc2 or rc3
+    rc4 = patch_minify()
+    return rc or rc2 or rc3 or rc4
 
 
 def patch_manifest() -> int:

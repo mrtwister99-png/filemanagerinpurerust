@@ -231,6 +231,7 @@ a připnuté složky aplikace se smažou).
 
 | Příznak | Příčina / řešení |
 |---|---|
+| APK se v telefonu nenainstaluje / „Konflikt balíčků“ / po startu spadne | nejdřív **odinstaluj** starou verzi (debug a release mají jiný podpis); sestav znovu skriptem (vypne R8); chybu ukáže `adb logcat -s AndroidRuntime RustStdoutStderr` |
 | `Additional properties are not allowed ('ios' was unexpected)` | v `tauri.conf.json` musí být klíč `"iOS"` (velké OS), ne `"ios"` |
 | `no library targets found in package filemanager` | Android potřebuje knihovnu: `src-tauri/src/lib.rs` + sekce `[lib]` v `Cargo.toml` (už je opraveno) |
 | `Creation symbolic link is not allowed for this system` | zapni Vývojářský režim Windows (bod 8 výše) |

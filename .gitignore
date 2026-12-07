@@ -7,3 +7,4 @@ node_modules/
 *.keystore
 .DS_Store
 .freebuff/
+dist/
