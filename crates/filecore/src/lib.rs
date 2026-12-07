@@ -7,6 +7,7 @@
 
 pub mod archive;
 pub mod bin;
+pub mod convert;
 pub mod format;
 pub mod models;
 pub mod ops;
@@ -18,6 +19,7 @@ pub mod thumbs;
 pub mod transfer;
 
 pub use bin::{bin_available, bin_empty, bin_list, bin_purge, bin_put, bin_restore, BinItem};
+pub use convert::{convert_file, convert_options, ConvertOption, ConvertResult};
 pub use archive::{unzip_archive, zip_entries};
 pub use models::{FileEntry, FileInfo, FileKind, Place, SearchResult, SizeEntry, SpaceInfo};
 pub use ops::{

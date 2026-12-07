@@ -120,6 +120,18 @@ pub async fn unzip_cmd(path: String) -> Result<String, String> {
     .await
 }
 
+/// Na co jde soubor s danou priponou prevest (prazdne pole = nic).
+#[tauri::command]
+pub fn convert_options_cmd(ext: String) -> Vec<filecore::ConvertOption> {
+    filecore::convert_options(&ext)
+}
+
+/// Prevede soubor na `target` ("pdf", "png"...); vysledek vznikne vedle zdroje.
+#[tauri::command]
+pub async fn convert_cmd(path: String, target: String) -> Result<filecore::ConvertResult, String> {
+    blocking(move || filecore::convert_file(&path, &target).map_err(|e| e.to_string())).await
+}
+
 #[tauri::command]
 pub fn get_info_cmd(path: String) -> Result<FileInfo, String> {
     filecore::get_info(path).map_err(|e| e.to_string())

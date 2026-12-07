@@ -50,15 +50,24 @@ Ovládání je stejné na PC i na telefonu. Rozdíly jsou vždy zmíněné.
 
 ## Výběr a hromadné akce
 
-Zaškrtni jednu nebo více položek – objeví se lišta s akcemi:
+Zaškrtni jednu nebo více položek – dole se přilepí lišta s akcemi (vidíš ji, i když seznam
+rolaješ). Více položek najednou:
+
+- **podrž prst (nebo myš) na zaškrtávátku a jeď po seznamu** – označí (nebo odznačí) všechno,
+  co projedeš; u okraje obrazovky se seznam sám posouvá,
+- **dlouhý stisk na položce** (telefon) začne výběr; pak už stačí klepat na další položky,
+- **Vybrat vše** v liště vybere všechno zobrazené.
 
 | Akce | Popis |
 |---|---|
+| **Vybrat vše / Zrušit výběr** | označí všechny zobrazené položky / výběr zruší |
+| **Přejmenovat** | jen při jedné vybrané položce |
 | **Kopírovat / Přesunout** | uloží výběr do schránky; v cílové složce klikni **Vložit** |
 | **Do druhého panelu** | jen při dvou panelech: rovnou zkopíruje/přesune do složky druhého panelu |
 | **Zabalit do ZIP** | zeptá se na název archivu, vznikne v aktuální složce |
+| **Převést…** | nabídka převodů pro vybraný soubor (viz kapitola Převod souborů) |
 | **Smazat** | viz Mazání |
-| **Zrušit** | zruší výběr |
+| **Zrušit výběr** | zruší výběr |
 
 Pokud cíl už obsahuje stejný název, nový soubor dostane číslo: `foto.jpg` → `foto (1).jpg`.
 Nic se nepřepisuje.
@@ -106,10 +115,16 @@ Pozor: ve Windows je to tvůj **skutečný Koš** (včetně věcí smazaných ji
 Tlačítko ✎ u položky přejmenuje, **+ Složka** vytvoří novou. Názvy s `/`, `\` nebo `..`
 se odmítnou.
 
+## Řazení
+
+Výběr **Řadit podle** vedle hledání: **Abecedně (A–Z)**, **Nejnovější** (podle data změny),
+**Největší** (podle velikosti) a **Podle typu**. Platí pro složku i pro výsledky hledání,
+na PC i v telefonu.
+
 ## Hledání
 
-Pole „Hledat v této složce…“ hledá při psaní (s malou prodlevou) v aktuální složce
-a všech podsložkách. Starší hledání se samo zruší, když napíšeš další písmeno.
+Pole „Hledat v této složce i podsložkách…“ hledá při psaní (s malou prodlevou) **vždy v aktuální
+složce a ve všech jejích podsložkách, do libovolné hloubky**. Starší hledání se samo zruší, když napíšeš další písmeno.
 
 Tlačítko **⚙ Filtry**:
 
@@ -118,10 +133,9 @@ Tlačítko **⚙ Filtry**:
 | Typ | obrázek, video, audio, dokument, archiv, kód, ostatní |
 | Velikost | do 1 MB, 1–100 MB, nad 100 MB, nad 1 GB |
 | Změněno | dnes, 7 dní, 30 dní, rok |
-| Hloubka | 3, 6, **12** (výchozí), 40 úrovní podsložek |
 | Hledat i v obsahu | prohledá i text uvnitř textových souborů (do 1 MB, binární se přeskočí) |
 
-U výsledků je vidět, v které podsložce leží. Výsledků je nejvýše 500 (aplikace to napíše).
+U výsledků je vidět, v které podsložce leží. Výsledků je nejvýše 3000 (aplikace to napíše).
 Skryté složky se prohledávají jen při zapnutých skrytých souborech.
 
 ## Analýza místa
@@ -130,6 +144,24 @@ Menu `⋯` → **Analýza místa**. Spočítá velikost každé položky ve slo�
 seřadí od největší a nakreslí pruhy. Klik na složku jde dovnitř, „O úroveň výš“ zpět,
 „Zavřít analýzu“ vrátí běžný pohled. Počítá se na pozadí; u velkých složek se chvíli
 ukazuje „Počítám…“. Symbolické odkazy se nesledují.
+
+## Převod souborů
+
+Na soubor klikni **pravým tlačítkem** (na telefonu ho vyber a dole dej **Převést…**) a zvol cíl.
+Nový soubor vznikne vedle původního, ten se nemění. Při pravém kliku na více vybraných
+souborů se převedou všechny najednou (nabídka obsahuje jen převody, které umí všechny).
+
+| Z | Na |
+|---|----|
+| JPG, PNG, WebP, BMP, GIF | PNG, JPG, WebP, BMP, **PDF**, **SVG** |
+| Word `.docx` | PDF |
+| `.txt`, `.md`, `.csv`, `.json`… | PDF |
+
+- **SVG z obrázku** jen vloží obrázek do SVG – nevektorizuje ho, pořád je z pixelů.
+- **Word → PDF** vestavěným převodem zachová text, tučné písmo, nadpisy a seznamy; obrázky
+  a přesné rozvržení ne. Když je v počítači nainstalovaný **LibreOffice**, použije se a výsledek
+  je věrný (a půjdou převádět i `.doc`, `.odt`, `.rtf`, `.xlsx`, `.pptx`).
+- Průhlednost se při převodu na JPG nahradí bílou.
 
 ## ZIP
 

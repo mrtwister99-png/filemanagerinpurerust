@@ -30,6 +30,8 @@ pub fn run() {
             commands::bin_restore_cmd,
             commands::bin_purge_cmd,
             commands::bin_empty_cmd,
+            commands::convert_options_cmd,
+            commands::convert_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

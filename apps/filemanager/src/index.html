@@ -61,13 +61,13 @@
         <button class="tabNew" title="Nová karta (otevře tuto složku)">+</button>
       </div>
       <div class="toolbar">
-        <input class="search" type="search" placeholder="Hledat v této složce…" />
+        <input class="search" type="search" placeholder="Hledat v této složce i podsložkách…" />
         <button class="btnFilters" title="Filtry hledání">⚙ Filtry</button>
-        <select class="sort" title="Řazení">
-          <option value="name">Název</option>
-          <option value="size">Velikost</option>
-          <option value="date">Datum</option>
-          <option value="kind">Typ</option>
+        <select class="sort" title="Řadit podle">
+          <option value="name">Abecedně (A–Z)</option>
+          <option value="date">Nejnovější</option>
+          <option value="size">Největší</option>
+          <option value="kind">Podle typu</option>
         </select>
         <button class="btnView" title="Přepnout mřížku / seznam">▦</button>
         <button class="btnPaste paste" hidden>Vložit</button>
@@ -97,25 +97,8 @@
           <option value="30">Posledních 30 dní</option>
           <option value="365">Poslední rok</option>
         </select>
-        <select class="fDepth" title="Hloubka hledání">
-          <option value="3">Hloubka 3</option>
-          <option value="6">Hloubka 6</option>
-          <option value="12" selected>Hloubka 12</option>
-          <option value="40">Hloubka 40</option>
-        </select>
         <label class="check"><input type="checkbox" class="fContent" /> Hledat i v obsahu</label>
       </div>
-    </div>
-
-    <div class="selbar" hidden>
-      <span class="selCount">0 vybráno</span>
-      <button data-sel="copy">Kopírovat</button>
-      <button data-sel="move">Přesunout</button>
-      <button data-sel="zip">Zabalit do ZIP</button>
-      <button data-sel="copyOther" class="dualOnly">Kopírovat do druhého panelu</button>
-      <button data-sel="moveOther" class="dualOnly">Přesunout do druhého panelu</button>
-      <button data-sel="delete" class="danger">Smazat</button>
-      <button data-sel="clear">Zrušit</button>
     </div>
 
     <div class="sizesHead" hidden>
@@ -134,6 +117,19 @@
     <div class="status">Načítám…</div>
     <div class="list"></div>
     <div class="empty" hidden>Prázdná složka</div>
+    <div class="selbar" hidden>
+      <span class="selCount">0 vybráno</span>
+      <button data-sel="all">Vybrat vše</button>
+      <button data-sel="copy">Kopírovat</button>
+      <button data-sel="move">Přesunout</button>
+      <button data-sel="rename">Přejmenovat</button>
+      <button data-sel="zip">Zabalit do ZIP</button>
+      <button data-sel="convert">Převést…</button>
+      <button data-sel="copyOther" class="dualOnly">Kopírovat do druhého panelu</button>
+      <button data-sel="moveOther" class="dualOnly">Přesunout do druhého panelu</button>
+      <button data-sel="delete" class="danger">Smazat</button>
+      <button data-sel="clear">Zrušit výběr</button>
+    </div>
   </section>
 </template>
 
@@ -177,6 +173,8 @@
     </div>
   </div>
 </div>
+
+<div id="ctxMenu" class="menu ctxMenu" hidden></div>
 
 <div id="toast" class="toast" hidden></div>
 

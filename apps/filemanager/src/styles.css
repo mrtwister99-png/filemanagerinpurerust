@@ -20,6 +20,9 @@ button.on{border-color:#f59e0b;color:#f59e0b}
 .menu button{text-align:left;background:transparent;border-color:transparent}
 .menu button:hover{background:#232733;border-color:#343a47}
 .menuCheck{padding:8px 12px}
+.ctxMenu{position:fixed;right:auto;top:0;left:0;min-width:200px;max-width:min(320px,92vw);z-index:70}
+.ctxMenu .ctxHead{padding:6px 12px 2px;color:#8b93a7;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctxMenu .ctxNone{padding:6px 12px 8px;color:#8b93a7;font-size:13px}
 .banner{margin:12px 16px 0;padding:12px 14px;border-radius:12px;background:#3a2a10;border:1px solid #7a5410;color:#ffd28a;font-size:14px;display:flex;flex-direction:column;gap:4px;flex:none}
 
 /* rozlozeni: postranni panel + panely */
@@ -73,8 +76,11 @@ select{padding:9px;border-radius:10px;background:#171a21;color:#fff;border:1px s
 .check{display:flex;align-items:center;gap:6px;font-size:14px;color:#c9d0dc;cursor:pointer}
 .check input{accent-color:#f59e0b}
 .paste{background:#2a3323;border-color:#3f6b2f;color:#c8f0b0}
-.selbar{display:flex;gap:6px;align-items:center;padding:8px 12px;margin:0 12px 8px;border-radius:12px;background:#1d2530;border:1px solid #33465e;flex-wrap:wrap;font-size:14px}
-.selbar span{font-weight:700;margin-right:auto}
+.selbar{display:flex;gap:6px;align-items:center;padding:8px 12px;margin:8px 12px;border-radius:12px;background:#1d2530;border:1px solid #33465e;flex-wrap:wrap;font-size:14px;position:sticky;bottom:8px;z-index:6;box-shadow:0 -6px 24px rgba(0,0,0,.55)}
+.selbar span{flex:1 0 100%}
+.pick{touch-action:none;padding:5px!important}
+.item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.selbar span{font-weight:700}
 .selbar button{padding:6px 10px}
 .panes:not(.dual) .dualOnly{display:none}
 .sidebar{display:flex;flex-direction:column}
@@ -109,7 +115,7 @@ select{padding:9px;border-radius:10px;background:#171a21;color:#fff;border:1px s
 .row:hover,.tile:hover{border-color:#f59e0b}
 .item.is-sel{border-color:#5b8def;background:#182132}
 .pick{display:flex;align-items:center;padding:2px}
-.pick input{width:18px;height:18px;accent-color:#f59e0b;cursor:pointer}
+.pick input{width:22px;height:22px;accent-color:#f59e0b;cursor:pointer}
 .icon{font-size:22px;width:30px;text-align:center}
 .name{flex:1;min-width:0}
 .name b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -198,7 +204,7 @@ select{padding:9px;border-radius:10px;background:#171a21;color:#fff;border:1px s
   .btnFilters{flex:1}
   .filters{padding:0 8px 8px}
   .filters select{flex:1 1 45%}
-  .selbar{margin:0 8px 8px;padding:8px}
+  .selbar{margin:8px;padding:8px}
   .selbar button{flex:1 1 auto;font-size:13px}
   .list{padding:0 8px 32px}
   .list.grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}

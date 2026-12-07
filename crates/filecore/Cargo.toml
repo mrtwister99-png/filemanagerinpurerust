@@ -15,6 +15,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # Volne / celkove misto na disku, bez libc (rustix na Androidu, WinAPI na Windows)
 fs4 = "1"
+ttf-parser = "0.25.1"
+roxmltree = "0.21.2"
+flate2 = "1.1.11"
 
 # Systemovy kos jen na desktopu - Android zadny kos nema
 [target.'cfg(not(target_os = "android"))'.dependencies]

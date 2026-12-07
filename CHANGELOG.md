@@ -5,6 +5,19 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 ## [Nevydáno]
 
 ### Přidáno
+- **Převod souborů** (pravé tlačítko na souboru → „Převést na:“; na telefonu výběr → „Převést…“):
+  obrázky JPG/PNG/WebP/BMP mezi sebou, obrázek → PDF, obrázek → SVG (jen vložený, žádná
+  vektorizace), Word `.docx` → PDF a textové soubory (`.txt`, `.md`, `.csv`, `.json`…) → PDF.
+  Čistě v Rustu (modul `filecore::convert`); je‑li na PC LibreOffice, použije se pro Word
+  a další Office formáty (věrný vzhled). Výsledek vznikne vedle původního souboru.
+- **Hledání vždy prohledá aktuální složku i všechny podsložky** (bez volby hloubky, limit
+  výsledků 3000).
+- **Řazení**: Abecedně / Nejnovější / Největší / Podle typu (PC i telefon).
+- **Výběr více položek**: tažení po zaškrtávátkách, dlouhý stisk na položce, „Vybrat vše“,
+  „Přejmenovat“; lišta s akcemi je přilepená dole a vždy viditelná. Na telefonu klepnutí
+  při aktivním výběru položky vybírá/odznačuje.
+- Android: release APK bez R8 (zmenšování kódu mohlo způsobit pád po startu) a odolnější
+  `MainActivity`.
 - **Upravitelná cesta**: klik na ✎ za cestou, na prázdné místo vedle ní nebo Ctrl+L změní
   drobečkovou navigaci na textové pole s celou cestou (Enter přejde, Esc zruší).
 - Release APK (~9 MB, podepsané vlastním klíčem, bez ladění) místo 220MB debug APK;

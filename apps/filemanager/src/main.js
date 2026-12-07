@@ -12,7 +12,9 @@ const MEDIA_MAX = 200 * 1024 * 1024;
 const TEXT_MAX = 1024 * 1024;
 const STORE_KEY = "fm.state.v1";
 const WIDE_MIN = 900; // od teto sirky: stale viditelny panel mist a moznost dvou panelu
-const SEARCH_MAX = 500;
+const SEARCH_MAX = 3000;
+const SEARCH_DEPTH = 1000; // hledani vzdy prohleda aktualni slozku a VSECHNY podslozky
+const coarseMq = window.matchMedia("(pointer: coarse)");
 const THUMB_SIZE = 256;
 const THUMB_PARALLEL = 4;
 const THUMB_CACHE_MAX = 300;
@@ -387,9 +389,10 @@ function sortedEntries(p) {
   const items = [...p.entries];
   const byName = (a, b) => a.name.localeCompare(b.name, "cs");
   items.sort((a, b) => {
-    if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
-    if (sort === "size") return b.size - a.size;
-    if (sort === "date") return b.modified_unix - a.modified_unix;
+    // slozky nahore jen u razeni podle nazvu a typu; "nejnovejsi" a "nejvetsi" radi vse dohromady
+    if ((sort === "name" || sort === "kind") && a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
+    if (sort === "size") return (b.size - a.size) || byName(a, b);
+    if (sort === "date") return (b.modified_unix - a.modified_unix) || byName(a, b);
     if (sort === "kind") return (a.kind || "").localeCompare(b.kind || "") || byName(a, b);
     return byName(a, b);
   });
@@ -550,6 +553,9 @@ function renderSelection(p) {
   p.q(".selbar").hidden = n === 0 || p.sizesMode;
   p.q(".selCount").textContent = `${n} vybráno`;
   p.q('[data-sel="delete"]').textContent = app.trash ? "Do koše" : "Smazat";
+  p.q('[data-sel="rename"]').hidden = n !== 1;
+  const all = p.shown && p.shown.length > 0 && p.shown.every((e) => p.sel.has(e.path));
+  p.q('[data-sel="all"]').textContent = all ? "Zrušit vše" : "Vybrat vše";
 }
 
 function renderClipboard(p) {
@@ -813,7 +819,7 @@ function searchOpts(p) {
     max_size: null,
     modified_after: null,
     content: p.q(".fContent").checked,
-    max_depth: Number(p.q(".fDepth").value) || 12,
+    max_depth: SEARCH_DEPTH,
     max_results: SEARCH_MAX,
     show_hidden: app.showHidden,
   };
@@ -1049,6 +1055,80 @@ async function unzipEntry(entry) {
     await notify("Rozbalit nelze", String(err));
   }
   refreshAll();
+}
+
+/* ---------- konverze souboru ---------- */
+
+const convertOptsCache = new Map(); // pripona -> [{id, label}]
+
+async function convertOptionsFor(ext) {
+  ext = (ext || "").toLowerCase();
+  if (!convertOptsCache.has(ext)) {
+    let opts = [];
+    try { opts = await invoke("convert_options_cmd", { ext }); } catch (_) { /* bez konverze */ }
+    convertOptsCache.set(ext, opts || []);
+  }
+  return convertOptsCache.get(ext);
+}
+
+/* Nabidka konverzi pro soubory `entries`: jen cile, ktere umi VSECHNY vybrane soubory. */
+async function commonConvertOptions(entries) {
+  let common = null;
+  for (const e of entries) {
+    const opts = await convertOptionsFor(e.extension);
+    common = common === null ? opts : common.filter((o) => opts.some((x) => x.id === o.id));
+  }
+  return common || [];
+}
+
+function hideCtxMenu() { const m = $("#ctxMenu"); m.hidden = true; m.innerHTML = ""; }
+
+async function showConvertMenu(p, entries, anchor) {
+  entries = entries.filter((e) => !e.is_dir);
+  const menu = $("#ctxMenu");
+  if (!entries.length) { toast("Převádět jdou jen soubory, ne složky"); return; }
+  const opts = await commonConvertOptions(entries);
+  const title = entries.length === 1 ? entries[0].name : `${plural(entries.length, "soubor", "soubory", "souborů")}`;
+  let html = `<div class="ctxHead" title="${esc(title)}">Převést ${esc(title)} na:</div>`;
+  if (opts.length) html += opts.map((o) => `<button data-conv="${esc(o.id)}">${esc(o.label)}</button>`).join("");
+  else html += `<div class="ctxNone">${entries.length === 1 ? "Tenhle typ souboru zatím neumím převádět." : "Pro tenhle výběr není společná konverze."}</div>`;
+  menu.innerHTML = html;
+  menu._ctx = { p, entries };
+  menu.hidden = false;
+  // umisteni u kurzoru / tlacitka, ale vzdy uvnitr okna
+  const r = menu.getBoundingClientRect();
+  let x = anchor.x, y = anchor.y;
+  if (anchor.above) y = anchor.y - r.height - 6;
+  x = Math.max(6, Math.min(x, window.innerWidth - r.width - 6));
+  y = Math.max(6, Math.min(y, window.innerHeight - r.height - 6));
+  menu.style.left = `${x}px`;
+  menu.style.top = `${y}px`;
+}
+
+async function convertEntries(p, entries, target) {
+  const errors = [];
+  const notes = new Set();
+  let done = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    toast(`Převádím ${i + 1}/${entries.length}: ${e.name}…`, 0);
+    try {
+      const r = await invoke("convert_cmd", { path: e.path, target });
+      done++;
+      if (r.note) notes.add(r.note);
+    } catch (err) {
+      errors.push(`${e.name}: ${err}`);
+    }
+  }
+  toastHide();
+  p.sel.clear();
+  await refreshAll();
+  if (errors.length) {
+    const tail = done ? `\n\nPřevedeno ${done} z ${entries.length}.` : "";
+    await notify("Převod se nepovedl", errors.join("\n") + tail);
+  } else {
+    toast(`Převedeno: ${plural(done, "soubor", "soubory", "souborů")}${notes.size ? ". " + [...notes].join(" ") : ""}`, notes.size ? 9000 : 2500);
+  }
 }
 
 /* ---------- postranni panel ---------- */
@@ -1385,6 +1465,123 @@ function wirePullRefresh(p) {
   el.addEventListener("touchcancel", reset);
 }
 
+/** Nastavi vyber jedne polozky bez prekresleni seznamu (aby nezanikl prst tazeny po seznamu). */
+function setPicked(p, i, on) {
+  const e = p.shown[i];
+  if (!e) return;
+  if (on) p.sel.add(e.path); else p.sel.delete(e.path);
+  const item = p.q(`.list .item[data-i="${i}"]`);
+  if (!item) return;
+  item.classList.toggle("is-sel", on);
+  const cb = item.querySelector("input[data-i]");
+  if (cb) cb.checked = on;
+}
+
+/* Vyber vice polozek najednou:
+   - drz prst / mys na zaskrtavatku a jed po seznamu = oznacis (nebo odznacis) vsechno, co projedes,
+   - dlouhy stisk na polozce (telefon) = zacne vyber. */
+function wireDragSelect(p, list) {
+  let drag = null;
+  let press = null;
+  let suppressClick = false;
+  let raf = 0;
+  let lastY = 0;
+
+  const indexAt = (x, y) => {
+    const t = document.elementFromPoint(x, y);
+    const it = t && t.closest && t.closest(".item");
+    return it && list.contains(it) ? Number(it.dataset.i) : -1;
+  };
+  const apply = (idx) => {
+    if (idx < 0 || idx === drag.last) return;
+    const lo = Math.min(drag.last, idx), hi = Math.max(drag.last, idx);
+    for (let i = lo; i <= hi; i++) setPicked(p, i, drag.value);
+    drag.last = idx;
+    drag.moved = true;
+    renderSelection(p);
+  };
+  const autoScroll = () => {
+    raf = 0;
+    if (!drag) return;
+    const r = p.el.getBoundingClientRect();
+    const top = p.q(".paneHead").getBoundingClientRect().bottom + 36;
+    const bottom = r.bottom - 90;
+    let dy = 0;
+    if (lastY < top) dy = -Math.min(24, (top - lastY) / 3 + 4);
+    else if (lastY > bottom) dy = Math.min(24, (lastY - bottom) / 3 + 4);
+    if (dy) {
+      p.el.scrollTop += dy;
+      apply(indexAt(drag.x, lastY));
+      raf = requestAnimationFrame(autoScroll);
+    }
+  };
+  const move = (ev) => {
+    if (!drag) return;
+    drag.x = ev.clientX;
+    lastY = ev.clientY;
+    apply(indexAt(ev.clientX, ev.clientY));
+    if (!raf) raf = requestAnimationFrame(autoScroll);
+  };
+  const end = () => {
+    if (!drag) return;
+    suppressClick = drag.moved;
+    drag = null;
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    if (suppressClick) setTimeout(() => { suppressClick = false; }, 50);
+  };
+
+  list.addEventListener("pointerdown", (ev) => {
+    if (p.binMode || p.sizesMode) return;
+    const pick = ev.target.closest(".pick");
+    const item = ev.target.closest(".item");
+    if (!item) return;
+    const i = Number(item.dataset.i);
+    const e = p.shown[i];
+    if (!e) return;
+    if (pick) {
+      drag = { value: !p.sel.has(e.path), last: i, moved: false, x: ev.clientX };
+      document.addEventListener("pointermove", move);
+      document.addEventListener("pointerup", end);
+      document.addEventListener("pointercancel", end);
+      return;
+    }
+    // dlouhy stisk na polozce
+    if (ev.pointerType === "mouse" || ev.target.closest("button")) return;
+    clearTimeout(press && press.t);
+    press = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => {
+      press = null;
+      setPicked(p, i, !p.sel.has(e.path));
+      renderSelection(p);
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 600);
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, 450) };
+  });
+  const cancelPress = () => { if (press) { clearTimeout(press.t); press = null; } };
+  list.addEventListener("pointermove", (ev) => {
+    if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) cancelPress();
+  });
+  list.addEventListener("pointerup", cancelPress);
+  list.addEventListener("pointercancel", cancelPress);
+  list.addEventListener("contextmenu", (ev) => {
+    const item = ev.target.closest(".item");
+    if (!item) return;
+    ev.preventDefault();
+    if (coarseMq.matches || p.binMode || p.sizesMode) return; // na dotyku dlouhy stisk = vyber
+    const e = p.shown[Number(item.dataset.i)];
+    if (!e) return;
+    // pravy klik na vybranou polozku = konverze celeho vyberu, jinak jen teto polozky
+    const entries = p.sel.has(e.path) && p.sel.size > 1 ? entriesFor(p, [...p.sel]) : [e];
+    showConvertMenu(p, entries, { x: ev.clientX, y: ev.clientY });
+  });
+  // Po tazeni / dlouhem stisku nesmi nasledny "click" polozku otevrit ani prepnout
+  list.addEventListener("click", (ev) => {
+    if (suppressClick) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+}
+
 function wirePane(p) {
   const el = p.el;
   el.addEventListener("pointerdown", () => setActive(p.idx), true);
@@ -1427,7 +1624,7 @@ function wirePane(p) {
     if (ev.key === "Enter") runSearch(p);
     if (ev.key === "Escape" && search.value) { ev.stopPropagation(); search.value = ""; runSearch(p); }
   });
-  for (const s of [".fKind", ".fSize", ".fDate", ".fDepth", ".fContent"]) {
+  for (const s of [".fKind", ".fSize", ".fDate", ".fContent"]) {
     p.q(s).addEventListener("change", () => runSearch(p));
   }
 
@@ -1438,10 +1635,20 @@ function wirePane(p) {
     if (act === "copy") clipSelection(p, "copy");
     else if (act === "move") clipSelection(p, "move");
     else if (act === "zip") zipSelection(p);
+    else if (act === "convert") {
+      const r = b.getBoundingClientRect();
+      showConvertMenu(p, entriesFor(p, [...p.sel]), { x: r.left, y: r.top, above: true });
+    }
     else if (act === "copyOther") toOtherPane(p, "copy");
     else if (act === "moveOther") toOtherPane(p, "move");
     else if (act === "delete") removeEntries(p, entriesFor(p, [...p.sel]), ev.shiftKey);
     else if (act === "clear") { p.sel.clear(); render(p); }
+    else if (act === "rename") { const [e] = entriesFor(p, [...p.sel]); if (e) renameEntry(e); }
+    else if (act === "all") {
+      const all = p.shown.length > 0 && p.shown.every((e) => p.sel.has(e.path));
+      if (all) p.sel.clear(); else for (const e of p.shown) p.sel.add(e.path);
+      render(p);
+    }
   });
 
   p.q(".sizesHead").addEventListener("click", (ev) => {
@@ -1485,9 +1692,12 @@ function wirePane(p) {
       return;
     }
     if (p.sizesMode) { if (e.is_dir) openPath(p, e.path); return; }
+    // Na dotykovem displeji: kdyz uz neco je vybrane, klepnuti vybira dalsi misto otevirani
+    if (p.sel.size > 0 && coarseMq.matches) { setPicked(p, Number(item.dataset.i), !p.sel.has(e.path)); renderSelection(p); return; }
     if (e.is_dir) openPath(p, e.path);
     else openPreview(p, e);
   });
+  wireDragSelect(p, list);
   list.addEventListener("change", (ev) => {
     const cb = ev.target.closest("input[data-i]");
     if (!cb) return;
@@ -1540,6 +1750,19 @@ $("#moreMenu").addEventListener("click", (ev) => {
   else if (cmd === "pin") togglePin(curTab(p).path);
   else if (cmd === "newtab") newTab(p);
 });
+$("#ctxMenu").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-conv]");
+  if (!b) return;
+  const { p, entries } = $("#ctxMenu")._ctx;
+  hideCtxMenu();
+  convertEntries(p, entries, b.dataset.conv);
+});
+document.addEventListener("pointerdown", (ev) => {
+  if (!ev.target.closest("#ctxMenu") && !ev.target.closest('[data-sel="convert"]')) hideCtxMenu();
+}, true);
+window.addEventListener("blur", hideCtxMenu);
+window.addEventListener("resize", hideCtxMenu);
+document.addEventListener("scroll", hideCtxMenu, true);
 $("#showHidden").onchange = () => {
   app.showHidden = $("#showHidden").checked;
   save();
@@ -1585,7 +1808,8 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (ev.key !== "Escape") return;
-  if (!$("#dialog").hidden) closeDialog(null);
+  if (!$("#ctxMenu").hidden) hideCtxMenu();
+  else if (!$("#dialog").hidden) closeDialog(null);
   else if (!$("#progress").hidden) cancelTransfer();
   else if (!$("#preview").hidden) closePreview();
   else if (!$("#moreMenu").hidden) $("#moreMenu").hidden = true;
