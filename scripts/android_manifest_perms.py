@@ -4,7 +4,8 @@
   2. upravi MainActivity.kt, aby obsah nelezl pod stavovou listu (hodiny, baterie)
      a pod navigacni listu (tlacitka Zpet / Domu) - Android 15+ vykresluje appky
      "od kraje ke kraji" a bez teto upravy je listy prekryvaji,
-  3. nastavi podepisovani release APK klicem z ~/.android-keys/filemanager-release.properties
+  3. prida otevirani souboru v jinych aplikacich (vc. instalace APK) pres FileProvider,
+  4. nastavi podepisovani release APK klicem z ~/.android-keys/filemanager-release.properties
      (klic ani hesla nejsou v repozitari; viz docs/INSTALACE.md).
 
 Spousti se z scripts/build-android.bat / .sh po `cargo tauri android init`.
@@ -28,6 +29,8 @@ PERMISSIONS = [
     ('android.permission.READ_MEDIA_IMAGES', ''),
     ('android.permission.READ_MEDIA_VIDEO', ''),
     ('android.permission.READ_MEDIA_AUDIO', ''),
+    # bez tohohle Android nedovoli z aplikace spustit instalaci APK
+    ('android.permission.REQUEST_INSTALL_PACKAGES', ''),
 ]
 
 
@@ -38,6 +41,7 @@ ACTIVITY = os.path.join(
 
 ACTIVITY_SRC = """package cz.tvojefm.filemanager
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -46,13 +50,45 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.MimeTypeMap
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
-// FM-ACTIVITY-V3: upraveno skriptem scripts/android_manifest_perms.py
+// FM-ACTIVITY-V4: upraveno skriptem scripts/android_manifest_perms.py
 class MainActivity : TauriActivity() {
+  // JS vola window.FmAndroid.openFile(cesta) - vraci "" pri uspechu, jinak text chyby.
+  override fun onWebViewCreate(webView: WebView) {
+    webView.addJavascriptInterface(FileOpener(), "FmAndroid")
+  }
+
+  inner class FileOpener {
+    @JavascriptInterface
+    fun openFile(path: String): String {
+      return try {
+        val file = java.io.File(path)
+        if (!file.isFile) return "Soubor neexistuje."
+        val uri = FileProvider.getUriForFile(this@MainActivity, packageName + ".fileprovider", file)
+        val ext = file.extension.lowercase()
+        val mime = if (ext == "apk") "application/vnd.android.package-archive"
+          else MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW)
+          .setDataAndType(uri, mime)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        ""
+      } catch (_: ActivityNotFoundException) {
+        "V telefonu není žádná aplikace, která by tenhle typ souboru otevřela."
+      } catch (e: Throwable) {
+        e.message ?: e.toString()
+      }
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     // Tmava appka -> svetle ikony ve stavove a navigacni liste
     try {
@@ -112,12 +148,12 @@ def patch_activity() -> int:
         return 1
     with open(ACTIVITY, "r", encoding="utf-8") as f:
         text = f.read()
-    if "FM-ACTIVITY-V3" in text:
-        print("MainActivity.kt: okraje uz jsou upravene, nic nemenim.")
+    if "FM-ACTIVITY-V4" in text:
+        print("MainActivity.kt: uz je upravena, nic nemenim.")
         return 0
     with open(ACTIVITY, "w", encoding="utf-8", newline="\n") as f:
         f.write(ACTIVITY_SRC)
-    print("MainActivity.kt: obsah se nyni drzi mezi stavovou a navigacni listou.")
+    print("MainActivity.kt: upraveny okraje a otevirani souboru.")
     return 0
 
 
@@ -194,12 +230,37 @@ def patch_minify() -> int:
     return 0
 
 
+FILE_PATHS = os.path.join(
+    ROOT, "apps", "filemanager", "src-tauri", "gen", "android",
+    "app", "src", "main", "res", "xml", "file_paths.xml",
+)
+
+
+def patch_file_paths() -> int:
+    """FileProvider musi umet sdilet i soubory z SD karty, ne jen z interni pameti."""
+    if not os.path.exists(FILE_PATHS):
+        print("CHYBA: chybi %s" % FILE_PATHS)
+        return 1
+    with open(FILE_PATHS, "r", encoding="utf-8") as f:
+        text = f.read()
+    if "<root-path" in text:
+        print("file_paths.xml: uz je upraveny, nic nemenim.")
+        return 0
+    nl = chr(10)
+    text = text.replace("</paths>", '  <root-path name="fm_root" path="." />' + nl + "</paths>")
+    with open(FILE_PATHS, "w", encoding="utf-8", newline=nl) as f:
+        f.write(text)
+    print("file_paths.xml: pridan pristup ke vsem ulozistim.")
+    return 0
+
+
 def main() -> int:
     rc = patch_manifest()
     rc2 = patch_activity()
     rc3 = patch_signing()
     rc4 = patch_minify()
-    return rc or rc2 or rc3 or rc4
+    rc5 = patch_file_paths()
+    return rc or rc2 or rc3 or rc4 or rc5
 
 
 def patch_manifest() -> int:

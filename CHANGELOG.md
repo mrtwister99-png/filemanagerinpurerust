@@ -32,6 +32,9 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
   doplněn seznam ikon `bundle.icon`.
 
 ### Opraveno
+- Hledání s více slovy („font gunplay3“) najde i `gunplay3.ttf`: slova nemusí být v názvu
+  vedle sebe, mohou být i v názvu složky a „font“ platí pro soubory písem.
+- Android: „Otevřít v systému“ funguje (otevírání přes FileProvider), včetně instalace APK.
 - Android: nativní knihovna je zarovnaná na 16KB stránky (`.cargo/config.toml`), zmizelo
   varování „aplikace není kompatibilní s 16KB režimem“ na Androidu 15+.
 

@@ -83,9 +83,35 @@ fn file_contains(path: &Path, needle_lc: &str) -> bool {
     String::from_utf8_lossy(&data).to_lowercase().contains(needle_lc)
 }
 
-fn match_entry(entry: &walkdir::DirEntry, opts: &SearchOptions, q: &str) -> Option<FileEntry> {
+fn is_font_word(word: &str, name_lc: &str) -> bool {
+    matches!(word, "font" | "fonty" | "pismo" | "písmo")
+        && matches!(extension_of(name_lc).as_str(), "ttf" | "otf" | "ttc" | "woff" | "woff2" | "fon")
+}
+
+/// Sedi nazev na dotaz? Bud obsahuje cely dotaz, nebo u vice slov: kazde slovo je v nazvu
+/// nebo v ceste ke slozce (od mista hledani) a aspon jedno primo v nazvu. Slovo "font"
+/// navic sedi na soubory pisem - "font gunplay3" tak najde "gunplay3.ttf".
+fn name_matches(path: &Path, root: &Path, name_lc: &str, q: &str) -> bool {
+    if name_lc.contains(q) {
+        return true;
+    }
+    let words: Vec<&str> = q.split_whitespace().collect();
+    if words.len() < 2 || !words.iter().any(|w| name_lc.contains(w)) {
+        return false;
+    }
+    let folder = path
+        .parent()
+        .and_then(|p| p.strip_prefix(root).ok())
+        .map(|p| p.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    words
+        .iter()
+        .all(|w| name_lc.contains(w) || folder.contains(w) || is_font_word(w, name_lc))
+}
+
+fn match_entry(entry: &walkdir::DirEntry, root: &Path, opts: &SearchOptions, q: &str) -> Option<FileEntry> {
     let name = entry.file_name().to_string_lossy();
-    let name_hit = q.is_empty() || name.to_lowercase().contains(q);
+    let name_hit = q.is_empty() || name_matches(entry.path(), root, &name.to_lowercase(), q);
     let is_dir = entry.file_type().is_dir();
     if is_dir && (opts.has_file_filter() || !name_hit) {
         // Slozky jen podle nazvu a jen kdyz neni filtr typu / velikosti
@@ -150,13 +176,14 @@ pub fn search_with<P: AsRef<Path>>(
         // Skryte slozky (.git, .cache...) se bez "Skryte" vubec neprochazeji
         .filter_entry(move |e| e.depth() == 0 || show_hidden || !is_hidden_name(e.file_name()));
 
+    let root: &Path = dir.as_ref();
     let _ = walker.par_bridge().try_for_each(|item| -> Result<(), ()> {
         if is_cancelled() {
             cancelled.store(true, Ordering::Relaxed);
             return Err(());
         }
         let Ok(entry) = item else { return Ok(()) };
-        if let Some(hit) = match_entry(&entry, opts, &q) {
+        if let Some(hit) = match_entry(&entry, root, opts, &q) {
             if count.fetch_add(1, Ordering::Relaxed) >= max_results {
                 truncated.store(true, Ordering::Relaxed);
                 return Err(());
@@ -264,6 +291,22 @@ mod tests {
         fs::write(deep.join("poklad.txt"), "x").unwrap();
         let o = SearchOptions { query: "poklad".into(), ..Default::default() };
         assert_eq!(names(&search_with(t.path(), &o, &|| false)), vec!["poklad.txt"]);
+    }
+
+    #[test]
+    fn vice_slov_nemusi_byt_vedle_sebe() {
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        fs::create_dir_all(r.join("assets/fonts")).unwrap();
+        fs::write(r.join("assets/fonts/gunplay3.ttf"), "x").unwrap();
+        fs::write(r.join("Gunplay3.otf"), "x").unwrap();
+        fs::write(r.join("gunplay3d.zip"), "x").unwrap();
+        let find = |q: &str| names(&search_with(r, &SearchOptions { query: q.into(), ..Default::default() }, &|| false));
+        assert_eq!(find("font gunplay3"), vec!["Gunplay3.otf", "gunplay3.ttf"]);
+        assert_eq!(find("gunplay ttf"), vec!["gunplay3.ttf"]);
+        // slozka sama nestaci - aspon jedno slovo musi byt v nazvu
+        assert!(find("assets neco").is_empty());
+        assert_eq!(find("assets fonts"), vec!["fonts"]);
     }
 
     #[test]

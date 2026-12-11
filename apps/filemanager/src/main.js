@@ -1786,8 +1786,13 @@ $("#pvClose").onclick = closePreview;
 $("#pgCancel").onclick = cancelTransfer;
 $("#pvOpen").onclick = async () => {
   if (!pvEntry) return;
-  try { await invoke("open_with_system_cmd", { path: pvEntry.path }); }
-  catch (err) { await notify("Otevřít nelze", String(err)); }
+  try {
+    // Android: opener plugin neumi mistni soubory, otevira je MainActivity (FileProvider)
+    if (window.FmAndroid) {
+      const err = window.FmAndroid.openFile(pvEntry.path);
+      if (err) throw err;
+    } else await invoke("open_with_system_cmd", { path: pvEntry.path });
+  } catch (err) { await notify("Otevřít nelze", String(err)); }
 };
 $("#pvRename").onclick = () => { if (pvEntry) renameEntry(pvEntry); };
 $("#pvDelete").onclick = (ev) => { if (pvEntry) removeEntries(pvPane || activePane(), [pvEntry], ev.shiftKey); };
