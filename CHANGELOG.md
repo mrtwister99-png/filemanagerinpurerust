@@ -32,6 +32,8 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
   doplněn seznam ikon `bundle.icon`.
 
 ### Opraveno
+- Hledání bere `_`, `-` a mezeru jako totéž (`tomovnice_ikonky` najde `tomovnice-ikonky.zip`).
+- Během hledání je vidět, že probíhá (animované tečky), a nezůstává zobrazený původní výpis složky.
 - Hledání s více slovy („font gunplay3“) najde i `gunplay3.ttf`: slova nemusí být v názvu
   vedle sebe, mohou být i v názvu složky a „font“ platí pro soubory písem.
 - Android: „Otevřít v systému“ funguje (otevírání přes FileProvider), včetně instalace APK.

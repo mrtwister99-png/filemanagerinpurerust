@@ -108,6 +108,9 @@ select{padding:9px;border-radius:10px;background:#171a21;color:#fff;border:1px s
 .crumbInput{width:100%;padding:6px 10px;border-radius:8px;border:1px solid #f59e0b;background:#0f1115;color:#fff;font:inherit;word-break:normal}
 .crumbInput:focus{outline:none}
 .status{padding:0 14px 10px;color:#9aa3b2;font-size:13px}
+/* animovane tecky pri hledani: nic -> . -> .. -> ... a dokola */
+.dots::after{content:"";animation:dots 1.6s step-end infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 
 /* seznam */
 .list{padding:0 12px 32px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-content:start}

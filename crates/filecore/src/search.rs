@@ -88,11 +88,20 @@ fn is_font_word(word: &str, name_lc: &str) -> bool {
         && matches!(extension_of(name_lc).as_str(), "ttf" | "otf" | "ttc" | "woff" | "woff2" | "fon")
 }
 
+/// "_" a "-" se berou stejne jako mezera.
+fn loose(s: &str) -> String {
+    s.replace(['_', '-'], " ")
+}
+
 /// Sedi nazev na dotaz? Bud obsahuje cely dotaz, nebo u vice slov: kazde slovo je v nazvu
 /// nebo v ceste ke slozce (od mista hledani) a aspon jedno primo v nazvu. Slovo "font"
 /// navic sedi na soubory pisem - "font gunplay3" tak najde "gunplay3.ttf".
 fn name_matches(path: &Path, root: &Path, name_lc: &str, q: &str) -> bool {
     if name_lc.contains(q) {
+        return true;
+    }
+    let (name_lc, q) = (&loose(name_lc), loose(q));
+    if !q.trim().is_empty() && name_lc.contains(&q) {
         return true;
     }
     let words: Vec<&str> = q.split_whitespace().collect();
@@ -307,6 +316,16 @@ mod tests {
         // slozka sama nestaci - aspon jedno slovo musi byt v nazvu
         assert!(find("assets neco").is_empty());
         assert_eq!(find("assets fonts"), vec!["fonts"]);
+    }
+
+    #[test]
+    fn podtrzitko_pomlcka_a_mezera_jsou_totez() {
+        let t = tempfile::tempdir().unwrap();
+        fs::write(t.path().join("tomovnice-ikonky.zip"), "x").unwrap();
+        for q in ["tomovnice_ikonky.zip", "tomovnice ikonky", "tomovnice-ikonky"] {
+            let o = SearchOptions { query: q.into(), ..Default::default() };
+            assert_eq!(names(&search_with(t.path(), &o, &|| false)), vec!["tomovnice-ikonky.zip"], "{q}");
+        }
     }
 
     #[test]

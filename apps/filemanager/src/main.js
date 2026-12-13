@@ -450,7 +450,7 @@ function render(p) {
   const qText = p.filterOnly ? "podle filtrů" : `pro „${p.query}“`;
   emptyEl.textContent = p.query ? `Nic nenalezeno ${qText}` : "Prázdná složka";
   const st = p.q(".status");
-  if (p.searching) st.textContent = `Hledám ${p.filterOnly ? "podle filtrů" : `„${p.query}“`} v ${path}…`;
+  if (p.searching) st.innerHTML = `Hledám ${esc(p.filterOnly ? "podle filtrů" : `„${p.query}“`)} v ${esc(path)} <span class="dots"></span>`;
   else if (p.query) {
     const more = p.searchInfo && p.searchInfo.truncated ? ` (zobrazeno prvních ${SEARCH_MAX}, upřesni hledání)` : "";
     st.textContent = `${items.length} výsledků ${qText}${more} • ${path}`;
@@ -859,6 +859,9 @@ async function runSearch(p) {
     return;
   }
   if (p.sizesMode) { p.sizesMode = false; p.sizesToken++; }
+  const key = JSON.stringify([curTab(p).path, opts]);
+  if (!p.query || p.searching || p.searchKey !== key) { p.entries = []; p.sel.clear(); }
+  p.searchKey = key;
   p.query = opts.query || (filtered ? "filtry" : "");
   p.filterOnly = !opts.query;
   p.searching = true;
